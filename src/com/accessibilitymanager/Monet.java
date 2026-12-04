@@ -1,10 +1,12 @@
 package com.accessibilitymanager;
 
+import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 
@@ -118,7 +120,9 @@ final class Monet {
         Prefs prefs = new Prefs(ctx);
         boolean monet = prefs.monet();
         int fixed = prefs.seed();
-        String key = (monet ? "auto" : "fixed") + "/" + fixed + "/" + (monet ? prefs.wallpaperSeed() : 0);
+        int wpSeed = monet ? prefs.wallpaperSeed() : 0;
+        int sysFp = monet ? systemFingerprint(ctx) : 0;
+        String key = (monet ? "auto" : "fixed") + "/" + fixed + "/" + wpSeed + "/" + sysFp;
         if (cachedPalettes != null && key.equals(cacheKey)) {
             return cachedPalettes;
         }
@@ -131,7 +135,6 @@ final class Monet {
             seed = fixed != 0 ? fixed : DEFAULT_SEED;
             palettes = MonetEngine.Palettes.fromSeed(seed);
             source = fixed != 0 ? SOURCE_CUSTOM : SOURCE_DEFAULT;
-            key = "fixed/" + fixed + "/0";
         } else {
             MonetEngine.Palettes system = systemPalettes(ctx);
             if (system != null) {
@@ -139,7 +142,7 @@ final class Monet {
                 source = SOURCE_SYSTEM;
                 seed = system.a1(50);
             } else {
-                int cached = prefs.wallpaperSeed();
+                int cached = wpSeed;
                 if (cached != 0) {
                     seed = cached;
                     source = SOURCE_WALLPAPER;
@@ -148,6 +151,7 @@ final class Monet {
                     if (seed != 0) {
                         prefs.setWallpaperSeed(seed);
                         source = SOURCE_WALLPAPER;
+                        key = "auto/" + fixed + "/" + seed + "/" + sysFp;
                     } else {
                         seed = DEFAULT_SEED;
                         source = SOURCE_DEFAULT;
@@ -161,7 +165,6 @@ final class Monet {
                     return MonetEngine.Palettes.fromSeed(seed);
                 }
                 palettes = MonetEngine.Palettes.fromSeed(seed);
-                key = "auto/0/" + seed;
             }
         }
 
@@ -170,6 +173,21 @@ final class Monet {
         cachedSource = source;
         cachedSeed = seed;
         return palettes;
+    }
+
+    /** 轻量的系统莫奈指纹：进程常驻期间系统换壁纸/主题色时能立刻使缓存失效 */
+    private static int systemFingerprint(Context ctx) {
+        if (Build.VERSION.SDK_INT < 31) {
+            return 0;
+        }
+        try {
+            Resources res = ctx.getResources();
+            int a1 = res.getColor(android.R.color.system_accent1_500, null);
+            int n1 = res.getColor(android.R.color.system_neutral1_500, null);
+            return a1 ^ Integer.rotateLeft(n1, 13);
+        } catch (Throwable t) {
+            return 0;
+        }
     }
 
     // ------------------------------------------------------- 系统色调盘
@@ -241,9 +259,12 @@ final class Monet {
             int[] a3 = opaque(res, ACCENT3);
             int[] n1 = opaque(res, NEUTRAL1);
             int[] n2 = opaque(res, NEUTRAL2);
-            int[] err = opaque(res, ERROR);
-            if (a1 == null || a2 == null || a3 == null || n1 == null || n2 == null || err == null) {
-                return null;
+            // system_error_* 在较新的 Android（API 34/35）才公开，单独读取避免拖累 Android 12/13
+            int[] err;
+            try {
+                err = opaque(res, ERROR);
+            } catch (Throwable ignored) {
+                err = MonetEngine.Palettes.defaultError();
             }
             return new MonetEngine.Palettes(a1, a2, a3, n1, n2, err);
         } catch (Throwable t) {
@@ -264,18 +285,29 @@ final class Monet {
     /**
      * 从壁纸里挑一个"有代表性的鲜艳色相"。
      *
-     * <p>做法：缩到 48×48 → 逐像素转 OKLCH → 丢掉太暗/太亮/近灰 → 按彩度平方加权
-     * 投进 36 个 10° 色相桶 → 取最重的桶做圆均值。直接取"平均色"会得到一坨灰,
-     * 直方图取峰才能拿到壁纸里真正显眼的那个色（这也是莫奈挑种子色的思路）。</p>
+     * <p>Android 8.1+ 优先走 {@link WallpaperManager#getWallpaperColors(int)}（无需存储权限、
+     * 不解码壁纸）；拿不到时再降级缩到 48×48 做 OKLCH 彩度加权色相直方图 + 3 桶环形平滑，
+     * 取最重窗口的圆均值作为种子。</p>
      */
     static int seedFromWallpaper(Context ctx) {
+        WallpaperManager wm;
+        try {
+            wm = (WallpaperManager) ctx.getSystemService(Context.WALLPAPER_SERVICE);
+        } catch (Throwable t) {
+            return 0;
+        }
+        if (wm == null) {
+            return 0;
+        }
+        if (Build.VERSION.SDK_INT >= 27) {
+            int fromColors = seedFromWallpaperColors(wm);
+            if (fromColors != 0) {
+                return fromColors;
+            }
+        }
         Bitmap probe = null;
         Drawable wallpaper = null;
         try {
-            WallpaperManager wm = (WallpaperManager) ctx.getSystemService(Context.WALLPAPER_SERVICE);
-            if (wm == null) {
-                return 0;
-            }
             wallpaper = wm.getDrawable();
             if (wallpaper == null) {
                 return 0;
@@ -301,6 +333,40 @@ final class Monet {
         }
     }
 
+    private static int seedFromWallpaperColors(WallpaperManager wm) {
+        try {
+            WallpaperColors colors = wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM);
+            if (colors == null) {
+                return 0;
+            }
+            Color[] candidates = {
+                    colors.getPrimaryColor(),
+                    colors.getSecondaryColor(),
+                    colors.getTertiaryColor()
+            };
+            double bestChroma = 0.035;
+            double[] bestLch = null;
+            for (Color c : candidates) {
+                if (c == null) {
+                    continue;
+                }
+                double[] lch = ColorMath.oklchOf(c.toArgb());
+                if (lch[1] > bestChroma) {
+                    bestChroma = lch[1];
+                    bestLch = lch;
+                }
+            }
+            if (bestLch == null) {
+                return 0;
+            }
+            double c = ColorMath.clamp(bestLch[1], 0.05, 0.16);
+            double tone = ColorMath.clamp(bestLch[0] * 100.0, 35, 75);
+            return ColorMath.tone(tone, c, bestLch[2]);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
     private static int dominantHue(Bitmap bitmap) {
         final int bins = 36;
         double[] weight = new double[bins];
@@ -311,8 +377,8 @@ final class Monet {
 
         int w = bitmap.getWidth();
         int h = bitmap.getHeight();
-        for (int y = 0; y < h; y += 2) {
-            for (int x = 0; x < w; x += 2) {
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
                 int px = bitmap.getPixel(x, y);
                 if (ColorMath.alpha(px) < 200) {
                     continue;
@@ -332,21 +398,40 @@ final class Monet {
             }
         }
 
+        // 3 桶环形窗口（±15°）平滑，避免主色相落在 10° 桶边界时被一劈为二
         int best = -1;
+        double bestScore = 0.12;
         for (int i = 0; i < bins; i++) {
-            if (weight[i] > 0.35 && (best < 0 || weight[i] > weight[best])) {
+            double score = weight[(i + bins - 1) % bins]
+                    + weight[i]
+                    + weight[(i + 1) % bins];
+            if (score > bestScore) {
+                bestScore = score;
                 best = i;
             }
         }
         if (best < 0) {
             return 0;
         }
-        double hue = Math.toDegrees(Math.atan2(sin[best], cos[best]));
+        double sumW = 0;
+        double sumCos = 0;
+        double sumSin = 0;
+        double sumC = 0;
+        double sumL = 0;
+        for (int d = -1; d <= 1; d++) {
+            int idx = (best + d + bins) % bins;
+            sumW += weight[idx];
+            sumCos += cos[idx];
+            sumSin += sin[idx];
+            sumC += chroma[idx];
+            sumL += light[idx];
+        }
+        double hue = Math.toDegrees(Math.atan2(sumSin, sumCos));
         if (hue < 0) {
             hue += 360;
         }
-        double c = ColorMath.clamp(chroma[best] / weight[best], 0.05, 0.16);
-        double tone = ColorMath.clamp(light[best] / weight[best] * 100.0, 35, 75);
+        double c = ColorMath.clamp(sumC / sumW, 0.05, 0.16);
+        double tone = ColorMath.clamp(sumL / sumW * 100.0, 35, 75);
         return ColorMath.tone(tone, c, hue);
     }
 }

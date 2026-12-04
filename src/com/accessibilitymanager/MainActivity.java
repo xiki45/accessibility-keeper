@@ -1390,6 +1390,7 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 prefs.setMonet(true);
                 prefs.setSeed(0);
+                prefs.setWallpaperSeed(0);
                 applyAppearance();
             }
         });

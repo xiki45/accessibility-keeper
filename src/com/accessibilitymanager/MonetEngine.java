@@ -12,15 +12,15 @@ package com.accessibilitymanager;
  *       （primary / 容器 / surface 各层 / outline…），明暗各一套；缺的档位在 OKLab 里插值补齐。</li>
  * </ol>
  *
- * <p><b>实机坑（已处理）</b>：不同 ROM 给的 13 档并不都守规矩 —— Redmi dali / HyperOS
- * 上 {@code system_neutral1_0} 是白色、{@code _1000} 是黑色（顺序整个反过来），档位间距
- * 也不是文档里的 0/1/5/10/20… 而是接近 0/10/20/…。所以这里做了两件事：
- * 按亮度把顺序归一成「暗 → 亮」，并用每档的实测 L* 当插值坐标，而不是假定档位编号。</p>
+ * <p><b>实机适配</b>：AOSP Android 12+ 的资源命名按传统色阶定义，{@code system_*_0} 是最亮（tone 100）、
+ * {@code _1000} 是最暗（tone 0），与 Material 3 的 tone（0 黑 → 100 白）方向相反，且不同 ROM
+ * 各档明度间距也有差异。因此这里做了两件事：按亮度归一成「暗 → 亮」，并用每档实测 L* 当插值坐标，
+ * 不假定档位编号。</p>
  */
 final class MonetEngine {
 
-    /** 生成色调盘时用的 13 个档位（tone = CIE L*） */
-    static final int[] TONE_STEPS = {0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000};
+    /** 生成色调盘时用的 13 个档位（tone = TONE_STEPS[i] / 10.0，与 M3 升序 0..100 对齐，亮端保留 95/99 精细档） */
+    static final int[] TONE_STEPS = {0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950, 990, 1000};
 
     private MonetEngine() {
     }
@@ -58,9 +58,8 @@ final class MonetEngine {
         }
 
         /**
-         * 归一化成「暗 → 亮」。框架约定 {@code _0} 是黑、{@code _1000} 是白，
-         * 但部分 ROM 反着给（HyperOS 实测）；不纠正的话浅色主题的 surface（tone 98）
-         * 会取到纯黑，整屏变黑。
+         * 归一化成「暗 → 亮」。AOSP 资源按传统色阶定义（{@code _0} 为白、{@code _1000} 为黑），
+         * 与 tone（0 黑 → 100 白）相反；不归一的话浅色主题的 surface（tone 98）会取到纯黑。
          */
         private static int[] ascending(int[] tones) {
             if (tones == null || tones.length < 2) {
@@ -159,7 +158,12 @@ final class MonetEngine {
                     generate(hue + 60, 0.095),
                     generate(hue, 0.010),
                     generate(hue, 0.024),
-                    generate(29.5, 0.150));
+                    defaultError());
+        }
+
+        /** 标准错误色调盘（Android 12/13 尚无 system_error_* 时用作兜底） */
+        static int[] defaultError() {
+            return generate(29.5, 0.150);
         }
 
         private static int[] generate(double hue, double chroma) {
@@ -261,10 +265,11 @@ final class MonetEngine {
             return new Scheme(palettes, dark);
         }
 
-        /** 把任意色相按 keep 比例拉回种子色相（保留语义色可辨识度，同时融入主题） */
+        /** 把语义色色相向种子色相轻拉（偏移钳在 ±15° 内，融入主题的同时避免撞色） */
         private static int harmonize(Palettes p, double hue, double chroma, double tone, double keep) {
-            double delta = ((hue - p.hue + 540) % 360) - 180;
-            double mixed = (p.hue + delta * keep + 360) % 360;
+            double delta = ((p.hue - hue + 540) % 360) - 180;
+            double shift = ColorMath.clamp(delta * (1.0 - keep), -15.0, 15.0);
+            double mixed = (hue + shift + 360) % 360;
             return ColorMath.tone(tone, chroma, mixed);
         }
 
@@ -279,7 +284,8 @@ final class MonetEngine {
         }
 
         private double avatarHue(int hash) {
-            double delta = ((Math.abs(hash) * 37 % 360) + 540) % 360 - 180;
+            double spread = ((long) (hash & 0x7FFFFFFF) * 37L) % 360L;
+            double delta = spread - 180.0;
             return (p.hue + delta * 0.45 + 360) % 360;
         }
 
