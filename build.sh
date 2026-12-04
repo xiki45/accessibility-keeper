@@ -37,8 +37,8 @@ LIBS="$PROJ/libs/shizuku-api.jar:$PROJ/libs/shizuku-provider.jar:$PROJ/libs/shiz
 
 MIN_SDK=26
 TARGET_SDK=35
-VERSION_CODE=110
-VERSION_NAME="1.1.0"
+VERSION_CODE=111
+VERSION_NAME="1.1.1"
 OUT="$PROJ/build"
 TMP="$PROJ/build.tmp"
 KS="$PROJ/keystore.jks"
