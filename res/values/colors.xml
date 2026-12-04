@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#1B5E20</color>
+    <!-- 冷启动窗口底色：浅色 -->
+    <color name="splash_bg">#FAFAFA</color>
+</resources>
