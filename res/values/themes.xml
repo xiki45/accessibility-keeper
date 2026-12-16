@@ -1,13 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    启动窗口主题：只负责「冷启动那一瞬」的底色与系统栏透明。
-    真正的界面配色由 MainActivity + Monet 在代码里决定（莫奈取色无法预知在 XML 里）。
--->
 <resources>
-    <style name="Theme.Keeper" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/splash_bg</item>
-        <item name="android:colorBackground">@color/splash_bg</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
+    <style name="Theme.Keeper" parent="Theme.Material3.DayNight.NoActionBar" />
+
+    <!-- 设置与信息分组卡片：无阴影、无边框、24dp 圆角、语义表面容器背景 -->
+    <style name="Widget.Keeper.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardCornerRadius">24dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
+    </style>
+
+    <!-- 顶部 Hero 状态卡片 -->
+    <style name="Widget.Keeper.HeroCard" parent="Widget.Material3.CardView.Filled">
+        <item name="cardCornerRadius">24dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="cardBackgroundColor">?attr/colorPrimaryContainer</item>
+    </style>
+
+    <!-- 分节标题 -->
+    <style name="TextAppearance.Keeper.SectionTitle" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 </resources>

@@ -1,4 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Accessibility Keeper</string>
+    <string name="menu_appearance">外观</string>
+    <string name="hero_badge">守护状态</string>
+    <string name="section_problems">需要处理</string>
+    <string name="section_targets">保活目标</string>
+    <string name="section_targets_hint">勾选后由前台服务与 JobScheduler 双通道守护</string>
+    <string name="section_permissions">激活权限</string>
+    <string name="section_permissions_trailing">只需一次</string>
+    <string name="section_permissions_hint">写设置权限（WRITE_SECURE_SETTINGS）不能用弹窗申请，只能由 Shizuku / root / 电脑 adb 授予；重装应用后才需要重新激活。</string>
+    <string name="section_behavior">行为</string>
+    <string name="env_perm">写设置权限</string>
+    <string name="env_shizuku">Shizuku</string>
+    <string name="env_service">保活服务</string>
+    <string name="env_health">目标状态</string>
+    <string name="btn_shizuku">Shizuku 激活</string>
+    <string name="btn_root">root 激活</string>
+    <string name="btn_revoke">撤销</string>
+    <string name="btn_start">开始保活</string>
+    <string name="btn_stop">停止保活</string>
+    <string name="btn_open_app">打开该应用</string>
+    <string name="btn_remove_target">从保活列表移除</string>
+    <string name="pref_boot_title">开机自动启动</string>
+    <string name="pref_boot_sub">开机 / 应用更新后自动拉起保活</string>
+    <string name="pref_toast_title">恢复时提示</string>
+    <string name="pref_toast_sub">同一状态只提示一次，避免刷屏</string>
+    <string name="pref_autostart_title">打开系统「自启动」设置</string>
+    <string name="pref_autostart_sub">MIUI / HyperOS 等需要在这里允许后台启动</string>
+    <string name="appearance_title">外观模式</string>
 </resources>

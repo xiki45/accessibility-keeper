@@ -15,7 +15,7 @@ import android.view.animation.DecelerateInterpolator;
  * <p>纯 Canvas 绘制（无 AndroidX、无第三方库）：底环 + 从 12 点方向顺时针的进度弧 +
  * 中心两行文字。数字变化时用 ValueAnimator 过渡，避免巡检刷新时进度条突兀跳变。</p>
  */
-final class RingView extends View {
+public final class RingView extends View {
 
     private static final long ANIM_MS = 620;
 
@@ -33,11 +33,11 @@ final class RingView extends View {
     private String sub = "";
     private ValueAnimator animator;
 
-    RingView(Context ctx) {
+    public RingView(Context ctx) {
         this(ctx, null);
     }
 
-    RingView(Context ctx, AttributeSet attrs) {
+    public RingView(Context ctx, AttributeSet attrs) {
         super(ctx, attrs);
         float density = ctx.getResources().getDisplayMetrics().density;
         strokeWidth = 7.5f * density;

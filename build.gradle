@@ -1,0 +1,78 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+def resolveKeystorePass() {
+    def envPass = System.getenv("KS_PASS")
+    if (envPass != null && !envPass.isEmpty()) {
+        return envPass
+    }
+    def passFile = file("keystore.pass")
+    if (passFile.exists()) {
+        return passFile.text.trim()
+    }
+    return "android"
+}
+
+def resolveKeystoreAlias() {
+    def envAlias = System.getenv("KS_ALIAS")
+    return (envAlias != null && !envAlias.isEmpty()) ? envAlias : "keepalive"
+}
+
+android {
+    namespace 'com.accessibilitymanager'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.accessibilitymanager'
+        minSdk 26
+        targetSdk 35
+        versionCode 120
+        versionName '1.2.0'
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('keystore.jks')
+            storePassword resolveKeystorePass()
+            keyAlias resolveKeystoreAlias()
+            keyPassword resolveKeystorePass()
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.coordinatorlayout:coordinatorlayout:1.2.0'
+}
